@@ -19,8 +19,10 @@ class TrainConfig:
     name: str = "B0"
     seed: int = 0
 
-    # Task
-    n_agents: int = 4
+    # Task. n = 3 (the VMAS default) instead of BenchMARL's 4: with 4 agents the
+    # spare lifting force hides the freezes (B0 never drops, even with one agent
+    # frozen for the whole episode), which is the proposal's backup case.
+    n_agents: int = 3
     package_mass: float = 5.0
     max_steps: int = 100
 
