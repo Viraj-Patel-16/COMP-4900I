@@ -75,6 +75,8 @@ def draw_episode(trajs, labels, outcomes, e, path, fps):
     def update(t):
         out = []
         for tr, (goal, line, package, agents, timer, status, result), oc in zip(trajs, artists, outcomes):
+            t_end = t
+            t = min(t, oc["finish"])  # hold the last frame once this episode has ended
             goal.center = tuple(tr["goal_pos"][t, e])
             lp, rot = tr["line_pos"][t, e], tr["line_rot"][t, e]
             d = np.array([np.cos(rot), np.sin(rot)]) * LINE_HALF
@@ -92,6 +94,7 @@ def draw_episode(trajs, labels, outcomes, e, path, fps):
                 timer.set_text("")
             alive = tr["alive"][t, e]
             status.set_text(f"step {t:3d}   {'someone frozen' if fz >= 0 else ''}")
+            t = t_end
             if not alive:
                 result.set_text("DROPPED" if oc["drop"] else "DELIVERED")
                 result.set_color("#d62728" if oc["drop"] else "#2ca02c")
@@ -142,7 +145,7 @@ def main():
     for e in pick_episodes(results, args.count, args.pick):
         tag = "_vs_".join(os.path.normpath(m).split(os.sep)[-3] for m in args.models)
         path = os.path.join(args.out, f"{tag}_p{args.p}_k{args.k}_ep{e}.mp4")
-        outcomes = [{"drop": bool(ep["drop"][e]), "return": float(ep["return"][e])} for ep, _ in results]
+        outcomes = [{"drop": bool(ep["drop"][e]), "return": float(ep["return"][e]), "finish": int(ep["finish_step"][e])} for ep, _ in results]
         saved = draw_episode([tr for _, tr in results], [f"{lb}  (return {oc['return']:.0f})" for lb, oc in zip(labels, outcomes)], outcomes, e, path, args.fps)
         print(f"wrote {saved}")
 

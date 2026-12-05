@@ -2,6 +2,7 @@
 runs that already have a model.pt are skipped.
 
   python scripts/run_sweep.py --stage main          # B0, B1, FULL x 5 seeds
+  python scripts/run_sweep.py --stage oracle        # ORACLE reference x 5 seeds
   python scripts/run_sweep.py --stage ablations     # no_C1..no_C4 x 3 seeds
   python scripts/run_sweep.py --stage all --jobs 6
 
@@ -19,9 +20,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 STAGES = {
     "main": [(m, s) for m in ("FULL", "B1", "B0") for s in range(5)],
+    "oracle": [("ORACLE", s) for s in range(5)],
     "ablations": [(m, s) for m in ("no_C1", "no_C2", "no_C4", "no_C3") for s in range(3)],
 }
-STAGES["all"] = STAGES["main"] + STAGES["ablations"]
+STAGES["all"] = STAGES["main"] + STAGES["oracle"] + STAGES["ablations"]
 STAGES["pilot"] = [("B0", 0), ("B1", 0), ("FULL", 0)]
 
 

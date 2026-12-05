@@ -14,7 +14,7 @@ time (Q3).
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python -m pytest -q tests        # ~30 s
 ```
