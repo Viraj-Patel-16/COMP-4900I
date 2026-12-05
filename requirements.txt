@@ -1,0 +1,5 @@
+torch>=2.1
+vmas==1.5.2
+numpy
+matplotlib
+pytest
