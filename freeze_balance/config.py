@@ -6,6 +6,9 @@ Every method is the same MAPPO learner with different switches:
   B1       trained with freezes (p = 0.05, k ~ U{5..20}), no components
   FULL     B1 + C1 curriculum + C2 teammate set + C3 memory + C4 freeze-aware critic/loss
   no_C1..no_C4   FULL with one component removed
+  ORACLE   B1 + the actor is told who is frozen and for how long. Not a valid
+           method (it breaks "nobody is told"); it is the ceiling for what any
+           freeze-detecting method could reach.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ class TrainConfig:
     train_p: float = 0.0
     k_min: int = 5
     k_max: int = 20
+    freeze_target: str = "random"  # "random" or "package" (freeze the agent closest to the package)
 
     # Components
     curriculum: bool = False  # C1: ramp p from 0 to train_p
@@ -38,6 +42,7 @@ class TrainConfig:
     use_memory: bool = False  # C3: GRU + previous action
     critic_freeze_info: bool = False  # C4a: critic sees the freeze state
     mask_frozen_loss: bool = False  # C4b: frozen agent-steps left out of the actor loss
+    oracle_actor: bool = False  # reference only: actor is told the true freeze state (upper bound)
 
     # PPO / MAPPO
     num_envs: int = 200  # episodes per iteration (frames per iteration = num_envs * max_steps)
@@ -73,6 +78,7 @@ PRESETS: dict[str, dict] = {
     "no_C2": dict(**TRAIN_FREEZE, **{**ALL_COMPONENTS, "use_set": False}),
     "no_C3": dict(**TRAIN_FREEZE, **{**ALL_COMPONENTS, "use_memory": False}),
     "no_C4": dict(**TRAIN_FREEZE, **{**ALL_COMPONENTS, "critic_freeze_info": False, "mask_frozen_loss": False}),
+    "ORACLE": dict(**TRAIN_FREEZE, oracle_actor=True),
 }
 
 

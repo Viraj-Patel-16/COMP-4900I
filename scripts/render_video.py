@@ -32,7 +32,7 @@ from freeze_balance.mappo import load_actor  # noqa: E402
 
 AGENT_R, PACKAGE_R, GOAL_R, LINE_HALF = 0.03, 0.05, 0.05, 0.4
 FLOOR_TOP = -1.03
-NAMES = {"B0": "B0: no freeze training", "B1": "B1: freeze training only", "FULL": "Ours (C1-C4)"}
+NAMES = {"B0": "B0: no freeze training", "B1": "B1: freeze training only", "FULL": "Ours (C1-C4)", "ORACLE": "Oracle: told who is frozen"}
 
 
 def pick_episodes(results, count, mode):
@@ -134,7 +134,7 @@ def main():
     results, labels = [], []
     for path in args.models:
         actor, cfg = load_actor(path)
-        ep, tr = run_episodes(actor, args.p, args.k, num_episodes=args.episodes, seed=args.seed, n_agents=cfg.n_agents, package_mass=cfg.package_mass, max_steps=cfg.max_steps)
+        ep, tr = run_episodes(actor, args.p, args.k, num_episodes=args.episodes, seed=args.seed, n_agents=cfg.n_agents, package_mass=cfg.package_mass, max_steps=cfg.max_steps, target=cfg.freeze_target)
         results.append((ep, tr))
         labels.append(NAMES.get(cfg.name, cfg.name))
         print(f"{cfg.name}: mean return {ep['return'].mean():.1f}, drop rate {ep['drop'].mean():.2f}")

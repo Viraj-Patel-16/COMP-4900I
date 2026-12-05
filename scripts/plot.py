@@ -27,9 +27,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-ORDER = ["B0", "B1", "FULL", "no_C1", "no_C2", "no_C3", "no_C4"]
-COLORS = {"B0": "#7f7f7f", "B1": "#1f77b4", "FULL": "#d62728", "no_C1": "#2ca02c", "no_C2": "#9467bd", "no_C3": "#ff7f0e", "no_C4": "#8c564b"}
-LABELS = {"B0": "B0 (no freeze training)", "B1": "B1 (freeze training)", "FULL": "Ours (C1-C4)", "no_C1": "Ours - C1 curriculum", "no_C2": "Ours - C2 teammate set", "no_C3": "Ours - C3 memory", "no_C4": "Ours - C4 freeze-aware critic/loss"}
+ORDER = ["B0", "B1", "FULL", "ORACLE", "no_C1", "no_C2", "no_C3", "no_C4"]
+COLORS = {"ORACLE": "#000000", "B0": "#7f7f7f", "B1": "#1f77b4", "FULL": "#d62728", "no_C1": "#2ca02c", "no_C2": "#9467bd", "no_C3": "#ff7f0e", "no_C4": "#8c564b"}
+LABELS = {"ORACLE": "Oracle (told who is frozen)", "B0": "B0 (no freeze training)", "B1": "B1 (freeze training)", "FULL": "Ours (C1-C4)", "no_C1": "Ours - C1 curriculum", "no_C2": "Ours - C2 teammate set", "no_C3": "Ours - C3 memory", "no_C4": "Ours - C4 freeze-aware critic/loss"}
 RNG = np.random.default_rng(0)
 
 

@@ -22,7 +22,7 @@ from .models import Actor, Critic
 
 
 def build_models(cfg: TrainConfig):
-    actor = Actor(cfg.use_set, cfg.use_memory, hidden=cfg.actor_hidden)
+    actor = Actor(cfg.use_set, cfg.use_memory, hidden=cfg.actor_hidden, use_oracle=cfg.oracle_actor)
     critic = Critic(cfg.n_agents, cfg.critic_freeze_info, hidden=cfg.critic_hidden)
     return actor, critic
 
@@ -40,11 +40,12 @@ def collect(env: FreezeBalanceEnv, actor: Actor, critic: Critic, deterministic: 
     E, n = env.num_envs, env.n_agents
     obs = env.reset()
     h = actor.init_hidden(E * n)
-    keys = ["obs", "prev_action", "teammates", "privileged", "action", "logp", "value", "reward", "alive", "terminated", "frozen"]
+    keys = ["obs", "prev_action", "teammates", "privileged", "oracle", "action", "logp", "value", "reward", "alive", "terminated", "frozen"]
     buf = {k: [] for k in keys}
     while env.t < env.max_steps:
         mean, h = actor.step(
-            obs["obs"].reshape(E * n, -1), obs["prev_action"].reshape(E * n, -1), obs["teammates"].reshape(E * n, n - 1, -1), h
+            obs["obs"].reshape(E * n, -1), obs["prev_action"].reshape(E * n, -1), obs["teammates"].reshape(E * n, n - 1, -1), h,
+            obs["oracle"].reshape(E * n, -1),
         )
         if deterministic:
             act = mean
@@ -52,7 +53,7 @@ def collect(env: FreezeBalanceEnv, actor: Actor, critic: Critic, deterministic: 
             act = actor.dist(mean).sample()
         logp = actor.dist(mean).log_prob(act).sum(-1)
         value = critic(obs["obs"], obs["privileged"])
-        for k in ("obs", "prev_action", "teammates", "privileged"):
+        for k in ("obs", "prev_action", "teammates", "privileged", "oracle"):
             buf[k].append(obs[k])
         obs, reward, info = env.step(act.view(E, n, -1))
         buf["action"].append(act.view(E, n, -1))
@@ -102,6 +103,7 @@ def ppo_update(cfg: TrainConfig, actor, critic, opt_a, opt_c, batch, adv, ret):
                 batch["obs"][:, idx].reshape(T, b * n, -1),
                 batch["prev_action"][:, idx].reshape(T, b * n, -1),
                 batch["teammates"][:, idx].reshape(T, b * n, n - 1, -1),
+                batch["oracle"][:, idx].reshape(T, b * n, -1),
             )
             dist = actor.dist(mean)
             logp = dist.log_prob(batch["action"][:, idx].reshape(T, b * n, -1)).sum(-1).view(T, b, n)
@@ -162,7 +164,7 @@ def train(cfg: TrainConfig, verbose: bool = True) -> str:
         cfg.num_envs,
         n_agents=cfg.n_agents,
         package_mass=cfg.package_mass,
-        freeze=FreezeConfig(p=p_schedule(cfg, 0), k_min=cfg.k_min, k_max=cfg.k_max),
+        freeze=FreezeConfig(p=p_schedule(cfg, 0), k_min=cfg.k_min, k_max=cfg.k_max, target=cfg.freeze_target),
         max_steps=cfg.max_steps,
         seed=cfg.seed,
     )
@@ -206,7 +208,8 @@ def train(cfg: TrainConfig, verbose: bool = True) -> str:
 
 def load_actor(path: str) -> tuple[Actor, TrainConfig]:
     ckpt = torch.load(path, map_location="cpu", weights_only=False)
-    cfg = TrainConfig(**ckpt["config"])
+    fields = TrainConfig.__dataclass_fields__
+    cfg = TrainConfig(**{k: v for k, v in ckpt["config"].items() if k in fields})
     actor, _ = build_models(cfg)
     actor.load_state_dict(ckpt["actor"])
     actor.eval()

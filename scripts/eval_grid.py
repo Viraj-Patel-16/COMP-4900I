@@ -36,6 +36,7 @@ def main():
     ap.add_argument("--p", type=float, nargs="*", default=P_GRID)
     ap.add_argument("--k", type=int, nargs="*", default=K_GRID)
     ap.add_argument("--threads", type=int, default=0)
+    ap.add_argument("--target", choices=["random", "package"], default=None, help="freeze target (default: as trained)")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="task overrides, e.g. package_mass=10")
     args = ap.parse_args()
     if args.threads:
@@ -66,6 +67,7 @@ def main():
                 summary, episodes = evaluate(
                     actor, p, max(k, 1), num_episodes=args.episodes, seed=args.seed,
                     n_agents=cfg.n_agents, package_mass=task_over.get("package_mass", cfg.package_mass), max_steps=cfg.max_steps,
+                    target=args.target or cfg.freeze_target,
                 )
                 row = {"method": method, "seed": seed, "p": p, "k": k, **summary}
                 if writer is None:

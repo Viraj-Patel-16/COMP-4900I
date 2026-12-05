@@ -37,8 +37,8 @@ LINE_HALF = 0.4
 
 
 @torch.no_grad()
-def run_episodes(actor: Actor, p: float, k: int, num_episodes: int = 1000, seed: int = 1234, n_agents: int = 4, package_mass: float = 5.0, max_steps: int = 100, record: bool = True):
-    env = FreezeBalanceEnv(num_episodes, n_agents=n_agents, package_mass=package_mass, freeze=FreezeConfig(p=p, k_min=k, k_max=k), max_steps=max_steps, seed=seed)
+def run_episodes(actor: Actor, p: float, k: int, num_episodes: int = 1000, seed: int = 1234, n_agents: int = 3, package_mass: float = 5.0, max_steps: int = 100, record: bool = True, target: str = "random"):
+    env = FreezeBalanceEnv(num_episodes, n_agents=n_agents, package_mass=package_mass, freeze=FreezeConfig(p=p, k_min=k, k_max=k, target=target), max_steps=max_steps, seed=seed)
     E, n = num_episodes, n_agents
     torch.manual_seed(seed)
     obs = env.reset()
@@ -52,7 +52,7 @@ def run_episodes(actor: Actor, p: float, k: int, num_episodes: int = 1000, seed:
             traj["frozen"].append(env.frozen.clone())
             traj["remaining"].append(env.remaining.clone())
             traj["alive"].append(env.alive.clone())
-        mean, h = actor.step(obs["obs"].reshape(E * n, -1), obs["prev_action"].reshape(E * n, -1), obs["teammates"].reshape(E * n, n - 1, -1), h)
+        mean, h = actor.step(obs["obs"].reshape(E * n, -1), obs["prev_action"].reshape(E * n, -1), obs["teammates"].reshape(E * n, n - 1, -1), h, obs["oracle"].reshape(E * n, -1))
         obs, _, _ = env.step(mean.view(E, n, -1))
     if record:  # final state, so the animation shows how each episode ends
         st = env.physical_state()

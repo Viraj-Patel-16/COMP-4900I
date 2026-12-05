@@ -33,6 +33,7 @@ import vmas
 BASE_OBS_DIM = 16
 ACTION_DIM = 2
 TEAMMATE_FEAT_DIM = 4  # relative position (2) + relative velocity (2)
+ORACLE_FEAT_DIM = 5  # am I frozen, is a teammate frozen, steps left (scaled), frozen agent's relative position
 
 
 @dataclass
@@ -40,6 +41,7 @@ class FreezeConfig:
     p: float = 0.0
     k_min: int = 10
     k_max: int = 10
+    target: str = "random"  # "random": uniform agent; "package": the agent closest to the package
 
 
 class FreezeBalanceEnv:
@@ -87,7 +89,9 @@ class FreezeBalanceEnv:
         self.final_dist = torch.ones(E)
 
     # ------------------------------------------------------------------ freeze
-    def set_freeze(self, p: float | None = None, k_min: int | None = None, k_max: int | None = None):
+    def set_freeze(self, p: float | None = None, k_min: int | None = None, k_max: int | None = None, target: str | None = None):
+        if target is not None:
+            self.freeze.target = target
         if p is not None:
             self.freeze.p = float(p)
         if k_min is not None:
@@ -102,6 +106,10 @@ class FreezeBalanceEnv:
         u = torch.rand(E, generator=self.freeze_gen)
         who = torch.randint(0, n, (E,), generator=self.freeze_gen)
         k = torch.randint(self.freeze.k_min, self.freeze.k_max + 1, (E,), generator=self.freeze_gen)
+        if self.freeze.target == "package":
+            pos = torch.stack([a.state.pos for a in self.world.agents], dim=1)
+            dist = torch.linalg.vector_norm(pos - self.scenario.package.state.pos.unsqueeze(1), dim=-1)
+            who = dist.argmin(dim=1)
         start = (self.frozen < 0) & (u < self.freeze.p)
         self.frozen = torch.where(start, who, self.frozen)
         self.remaining = torch.where(start, k, self.remaining)
@@ -131,6 +139,19 @@ class FreezeBalanceEnv:
         teammates = feats[:, others].reshape(E, n, n - 1, TEAMMATE_FEAT_DIM)
 
         frozen_onehot = self.frozen_mask().float()  # [E, n]
+        any_frozen = (self.frozen >= 0).float()  # [E]
+        frozen_pos = pos[torch.arange(E), self.frozen.clamp(min=0)]  # [E, 2]
+        rel_frozen = (frozen_pos.unsqueeze(1) - pos) * any_frozen.view(E, 1, 1)
+        steps_left = (self.remaining.float() / max(self.freeze.k_max, 1)) * any_frozen
+        oracle = torch.cat(
+            [
+                frozen_onehot.unsqueeze(-1),
+                ((1 - frozen_onehot) * any_frozen.unsqueeze(1)).unsqueeze(-1),
+                steps_left.view(E, 1, 1).expand(E, n, 1),
+                rel_frozen,
+            ],
+            dim=-1,
+        )
         remaining = (self.remaining.float() / max(self.freeze.k_max, 1)).unsqueeze(1)
         privileged = torch.cat([frozen_onehot, remaining * (self.frozen >= 0).float().unsqueeze(1)], dim=1)
         return {
@@ -138,6 +159,7 @@ class FreezeBalanceEnv:
             "prev_action": self.prev_action.clone(),  # commanded, not executed
             "teammates": teammates,  # unordered set, no IDs
             "privileged": privileged,  # critic only, never given to the actor
+            "oracle": oracle,  # [E, n, 5] true freeze state per agent, only for the ORACLE reference
         }
 
     # ---------------------------------------------------------------- control
