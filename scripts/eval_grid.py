@@ -36,6 +36,7 @@ def main():
     ap.add_argument("--p", type=float, nargs="*", default=P_GRID)
     ap.add_argument("--k", type=int, nargs="*", default=K_GRID)
     ap.add_argument("--threads", type=int, default=0)
+    ap.add_argument("--append", action="store_true", help="add rows to an existing results/eval.csv")
     ap.add_argument("--target", choices=["random", "package"], default=None, help="freeze target (default: as trained)")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="task overrides, e.g. package_mass=10")
     args = ap.parse_args()
@@ -56,6 +57,8 @@ def main():
         for k in (args.k if p > 0 else [0]):  # p = 0 does not depend on k
             settings.append((p, k))
 
+    if os.path.exists(out_csv) and not args.append:
+        raise SystemExit(f"{out_csv} already exists. Delete it first, or pass --append to add to it.")
     write_header = not os.path.exists(out_csv)
     with open(out_csv, "a", newline="") as f:
         writer = None
@@ -63,7 +66,9 @@ def main():
             actor, cfg = load_actor(path)
             method, seed = cfg.name, cfg.seed
             t0 = time.time()
-            for p, k in settings:
+            print(f"Evaluating {method} seed {seed} on {len(settings)} settings x {args.episodes} episodes...", flush=True)
+            for i, (p, k) in enumerate(settings, 1):
+                ts = time.time()
                 summary, episodes = evaluate(
                     actor, p, max(k, 1), num_episodes=args.episodes, seed=args.seed,
                     n_agents=cfg.n_agents, package_mass=task_over.get("package_mass", cfg.package_mass), max_steps=cfg.max_steps,
@@ -77,6 +82,10 @@ def main():
                 writer.writerow(row)
                 f.flush()
                 np.savez_compressed(os.path.join(args.out, "episodes", f"{method}_s{seed}_p{p}_k{k}.npz"), **episodes)
+                print(
+                    f"  [{i:2d}/{len(settings)}] p={p:<5} k={k:<2}  return {summary['return']:5.1f}  drop {summary['drop']:.3f}  ({time.time() - ts:.0f}s)",
+                    flush=True,
+                )
             print(f"{method} seed {seed}: {len(settings)} settings in {time.time() - t0:.0f}s", flush=True)
     print(f"Wrote {out_csv}")
 
