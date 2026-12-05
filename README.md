@@ -124,6 +124,28 @@ as in rliable / marl-eval.
    sequences aligned with episodes and makes the freeze schedule independent
    of the policy.
 
+## Pilot findings (1 seed each, 500 shared episodes per setting)
+
+Return / drop rate, 3 agents:
+
+| setting | B0 | B1 | FULL | ORACLE |
+|---|---|---|---|---|
+| p = 0 | 49.5 / 0.000 | 47.7 / 0.000 | 47.8 / 0.000 | 48.3 / 0.000 |
+| p = 0.05, k = 10 | 40.3 / 0.060 | 40.9 / 0.000 | 40.0 / 0.002 | 41.2 / 0.000 |
+| p = 0.1, k = 20 | 28.9 / 0.218 | 33.8 / 0.010 | 32.7 / 0.010 | 33.8 / 0.004 |
+| p = 0.2, k = 20 | 24.3 / 0.298 | 30.6 / 0.022 | 29.9 / 0.010 | 30.7 / 0.010 |
+
+* Freezes hurt B0 badly: up to −51% return and 30% drops.
+* Training with freezes (B1) removes almost all drops.
+* The ORACLE, which is told exactly who is frozen and for how long, is no
+  better than B1. Once agents are trained with freezes, information about
+  the freeze has no value here, so no freeze-detecting method can beat B1.
+  The remaining loss is physical: with 2 of 3 agents pushing, the team climbs
+  at about half speed during a freeze.
+* The same holds for the two harder variants we tried (package mass 10, and
+  freezes that always hit the agent closest to the package): ORACLE ≈ B1.
+* FULL recovers about 15% faster after a freeze ends, but matches B1 on return.
+
 ## Repository layout
 
 ```
