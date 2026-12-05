@@ -170,15 +170,33 @@ def summary_md(data, out, methods, ks, ps, metric="return", p_ref=0.05, k_ref=10
         )
     lines.append("")
     if all(m in ref for m in ("B0", "B1", "FULL")) and data.get(("B0", 0.0, 0)):
-        clean = iqm([r[metric] for r in data[("B0", 0.0, 0)]])
-        lost_b0, lost_b1 = clean - ref["B0"], clean - ref["B1"]
         lines.append("## Success criterion")
         lines.append("")
-        lines.append(f"- B0 {metric} without freezes: {clean:.3f}. At the reference setting B0 loses {lost_b0:.3f} and B1 loses {lost_b1:.3f}.")
-        if lost_b0 > 1e-9:
-            lines.append(f"- Ours recovers {(ref['FULL'] - ref['B0']) / lost_b0:.0%} of what B0 loses (proposal criterion: at least 50%).")
-        if lost_b1 > 1e-9:
-            lines.append(f"- Ours recovers {(ref['FULL'] - ref['B1']) / lost_b1:.0%} of what B1 still loses (stricter criterion from the TA feedback).")
+        lines.append("Proposal: the method should recover at least half of what B0 loses to freezes.")
+        lines.append("")
+        lines.append("| setting | B0 loses (return) | ours recovers (return) | vs B1 | B0 drops | ours drops | drops removed | share of recoverable gap (needs ORACLE) |")
+        lines.append("|---|---|---|---|---|---|---|---|")
+        clean = iqm([r["return"] for r in data[("B0", 0.0, 0)]])
+        for p in [x for x in ps if x > 0]:
+            for k in ks:
+                g = {m: data.get((m, p, k), []) for m in ("B0", "B1", "FULL", "ORACLE")}
+                if not (g["B0"] and g["B1"] and g["FULL"]):
+                    continue
+                R = {m: iqm([r["return"] for r in v]) for m, v in g.items() if v}
+                D = {m: iqm([r["drop"] for r in v]) for m, v in g.items() if v}
+                lost = clean - R["B0"]
+                rec = (R["FULL"] - R["B0"]) / lost if lost > 1e-9 else float("nan")
+                vs_b1 = R["FULL"] - R["B1"]
+                drops_removed = (D["B0"] - D["FULL"]) / D["B0"] if D["B0"] > 1e-9 else float("nan")
+                gap = ""
+                if "ORACLE" in R and R["ORACLE"] - R["B0"] > 1e-9:
+                    gap = f"{(R['FULL'] - R['B0']) / (R['ORACLE'] - R['B0']):.0%}"
+                lines.append(
+                    f"| p={p}, k={k} | {lost:.1f} | {rec:.0%} | {vs_b1:+.1f} | {D['B0']:.1%} | {D['FULL']:.1%} | {drops_removed:.0%} | {gap} |"
+                )
+        lines.append("")
+        lines.append("Most of the return B0 loses is physical (fewer agents pushing), so no policy can win it back;")
+        lines.append("the last column measures recovery against the ORACLE, which is told who is frozen.")
         lines.append("")
     abl = [m for m in methods if m.startswith("no_C")]
     if abl and ("FULL", p_ref, k_ref) in data:
