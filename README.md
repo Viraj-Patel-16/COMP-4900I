@@ -29,7 +29,9 @@ python scripts/run_sweep.py --stage main         # B0, B1, FULL x 5 seeds
 python scripts/run_sweep.py --stage ablations    # FULL minus C1..C4 x 3 seeds
 
 # 2. Evaluate every model on the (p, k) grid, 1000 shared episodes per setting
-python scripts/eval_grid.py
+#    (--threads 1 matters if training is running at the same time: otherwise
+#     PyTorch oversubscribes the CPU and evaluation gets ~7x slower)
+python scripts/eval_grid.py --threads 1
 
 # 3. Figures + summary table (results/)
 python scripts/plot.py
