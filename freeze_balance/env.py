@@ -83,6 +83,8 @@ class FreezeBalanceEnv:
         self.dropped = torch.zeros(E, dtype=torch.bool)
         self.finish_step = torch.full((E,), max_steps, dtype=torch.long)
         self.ep_return = torch.zeros(E)
+        self.init_dist = torch.ones(E)
+        self.final_dist = torch.ones(E)
 
     # ------------------------------------------------------------------ freeze
     def set_freeze(self, p: float | None = None, k_min: int | None = None, k_max: int | None = None):
@@ -151,6 +153,8 @@ class FreezeBalanceEnv:
         self.dropped.zero_()
         self.finish_step.fill_(self.max_steps)
         self.ep_return.zero_()
+        self.init_dist = self._package_goal_dist()
+        self.final_dist = self.init_dist.clone()
         self._maybe_start_freeze()
         return self._observe(raw)
 
@@ -172,6 +176,7 @@ class FreezeBalanceEnv:
         self.dropped |= terminated & on_ground
         self.success |= terminated & ~on_ground
         self.finish_step = torch.where(terminated, torch.full_like(self.finish_step, self.t), self.finish_step)
+        self.final_dist = torch.where(was_alive, self._package_goal_dist(), self.final_dist)
         self.alive &= ~dones
 
         self.prev_action = action.clone()
@@ -182,6 +187,13 @@ class FreezeBalanceEnv:
             "was_alive": was_alive,  # [E] transition is real
         }
         return self._observe(raw), reward, info
+
+    def _package_goal_dist(self) -> torch.Tensor:
+        return torch.linalg.vector_norm(self.scenario.package.state.pos - self.scenario.package.goal.state.pos, dim=1)
+
+    def progress(self) -> torch.Tensor:
+        """Fraction of the initial package-to-goal distance closed (1 = delivered)."""
+        return (self.init_dist - self.final_dist) / self.init_dist
 
     def episode_done(self) -> bool:
         return self.t >= self.max_steps or not bool(self.alive.any())
@@ -195,4 +207,5 @@ class FreezeBalanceEnv:
             "line_pos": self.scenario.line.state.pos.clone(),
             "line_rot": self.scenario.line.state.rot.squeeze(-1).clone(),
             "package_pos": self.scenario.package.state.pos.clone(),
+            "goal_pos": self.scenario.package.goal.state.pos.clone(),
         }
