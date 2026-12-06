@@ -45,7 +45,7 @@ def pick_episodes(results, count, mode):
     return list(np.argsort(-gap)[:count])
 
 
-def draw_episode(trajs, labels, outcomes, e, path, fps):
+def draw_episode(trajs, labels, outcomes, e, path, fps, hold=2.0):
     T = trajs[0]["agent_pos"].shape[0]
     n = trajs[0]["agent_pos"].shape[2]
     fig, axes = plt.subplots(1, len(trajs), figsize=(5.2 * len(trajs), 5.0))
@@ -69,12 +69,13 @@ def draw_episode(trajs, labels, outcomes, e, path, fps):
             ax.add_patch(a)
         timer = ax.text(0, 0, "", color="#d62728", fontsize=9, ha="center", va="top", zorder=5, fontweight="bold")
         status = ax.text(-1.55, 1.08, "", fontsize=10, va="top")
-        result = ax.text(0, 0.2, "", fontsize=20, ha="center", fontweight="bold", zorder=6)
-        artists.append((goal, line, package, agents, timer, status, result))
+        result = ax.text(0, 0.82, "", fontsize=18, ha="center", va="center", fontweight="bold", zorder=6)
+        (impact,) = ax.plot([], [], "x", color="#d62728", markersize=16, markeredgewidth=3, zorder=7)
+        artists.append((goal, line, package, agents, timer, status, result, impact))
 
     def update(t):
         out = []
-        for tr, (goal, line, package, agents, timer, status, result), oc in zip(trajs, artists, outcomes):
+        for tr, (goal, line, package, agents, timer, status, result, impact), oc in zip(trajs, artists, outcomes):
             t_end = t
             t = min(t, oc["finish"])  # hold the last frame once this episode has ended
             goal.center = tuple(tr["goal_pos"][t, e])
@@ -96,14 +97,20 @@ def draw_episode(trajs, labels, outcomes, e, path, fps):
             status.set_text(f"step {t:3d}   {'someone frozen' if fz >= 0 else ''}")
             t = t_end
             if not alive:
-                result.set_text("DROPPED" if oc["drop"] else "DELIVERED")
+                result.set_text("DROPPED: bar hit the floor" if oc["drop"] else "DELIVERED")
                 result.set_color("#d62728" if oc["drop"] else "#2ca02c")
+                if oc["drop"]:
+                    ends = [(lp[0] - d[0], lp[1] - d[1]), (lp[0] + d[0], lp[1] + d[1])]
+                    low = min(ends, key=lambda q: q[1])
+                    impact.set_data([low[0]], [low[1]])
             else:
                 result.set_text("")
-            out += [goal, line, package, timer, status, result, *agents]
+                impact.set_data([], [])
+            out += [goal, line, package, timer, status, result, impact, *agents]
         return out
 
-    anim = animation.FuncAnimation(fig, update, frames=T, interval=1000 / fps, blit=False)
+    frames = list(range(T)) + [T - 1] * int(hold * fps)  # hold the final frame so the outcome stays on screen
+    anim = animation.FuncAnimation(fig, update, frames=frames, interval=1000 / fps, blit=False)
     fig.tight_layout()
     try:
         anim.save(path, writer=animation.FFMpegWriter(fps=fps, bitrate=2400))
@@ -123,7 +130,8 @@ def main():
     ap.add_argument("--count", type=int, default=3, help="episodes to render")
     ap.add_argument("--pick", choices=["gap", "first"], default="gap")
     ap.add_argument("--seed", type=int, default=99)
-    ap.add_argument("--fps", type=int, default=20)
+    ap.add_argument("--fps", type=int, default=10, help="10 = real time (one step is 0.1 s); 5 = half speed")
+    ap.add_argument("--hold", type=float, default=2.0, help="seconds to hold the final frame")
     ap.add_argument("--out", default="videos")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
@@ -146,7 +154,7 @@ def main():
         tag = "_vs_".join(os.path.normpath(m).split(os.sep)[-3] for m in args.models)
         path = os.path.join(args.out, f"{tag}_p{args.p}_k{args.k}_ep{e}.mp4")
         outcomes = [{"drop": bool(ep["drop"][e]), "return": float(ep["return"][e]), "finish": int(ep["finish_step"][e])} for ep, _ in results]
-        saved = draw_episode([tr for _, tr in results], [f"{lb}  (return {oc['return']:.0f})" for lb, oc in zip(labels, outcomes)], outcomes, e, path, args.fps)
+        saved = draw_episode([tr for _, tr in results], [f"{lb}  (return {oc['return']:.0f})" for lb, oc in zip(labels, outcomes)], outcomes, e, path, args.fps, args.hold)
         print(f"wrote {saved}")
 
 
